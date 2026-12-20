@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Patient;
+use Illuminate\Support\Facades\Schema;
 
 class PatientService
 {
@@ -24,12 +25,18 @@ class PatientService
 
     public function createPatient(array $data)
     {
-        return Patient::create([
+        $attributes = [
             'name'       => $data['name'],
             'phone'      => $data['phone'],
             'national_id' => $data['national_id'],
             'clinic_id'  => auth()->user()->clinic_id,
-        ])->load('clinic');
+        ];
+
+        if (array_key_exists('address', $data) && Schema::hasColumn('patients', 'address')) {
+            $attributes['address'] = $data['address'];
+        }
+
+        return Patient::create($attributes)->load('clinic');
     }
 
     public function updatePatient(string $patientId, array $data)
@@ -38,6 +45,10 @@ class PatientService
             'clinic_id',
             auth()->user()->clinic_id
         )->findOrFail($patientId);
+
+        if (!Schema::hasColumn('patients', 'address')) {
+            unset($data['address']);
+        }
 
         $patient->fill($data);
         $patient->save();

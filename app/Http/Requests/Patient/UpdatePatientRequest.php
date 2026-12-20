@@ -19,9 +19,13 @@ class UpdatePatientRequest extends FormRequest
 
         'phone' => ['sometimes', 'nullable', 'string', 'max:20'],
 
+        'address' => \Illuminate\Support\Facades\Schema::hasColumn('patients', 'address')
+            ? ['sometimes', 'nullable', 'string', 'max:255']
+            : ['prohibited'],
+
         'national_id' => [
             'sometimes',
-            'nullable',
+            'required',
             'string',
             'size:14',
             Rule::unique('patients', 'national_id')

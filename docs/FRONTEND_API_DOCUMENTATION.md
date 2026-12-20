@@ -144,15 +144,15 @@ No body or list query is defined. Uses `PatientResource::collection`; this endpo
 
 #### Create patient — `POST /api/patients`
 
-**Validation:** `StorePatientRequest`. Body: `name` required string 3–255; `phone` required string max 20; `national_id` nullable string max 14; `address` nullable string max 255; `clinic_id` prohibited. The Service sets clinic from the authenticated user. It persists name, phone, national ID, and clinic; it does not persist `address`.
+**Validation:** `StorePatientRequest`. Body: `name` required string 3–255; `phone` required string max 20; `national_id` required, exactly 14 characters, and unique; `address` is nullable string max 255 only when the `patients.address` column exists, otherwise it is prohibited; `clinic_id` prohibited. The Service sets clinic from the authenticated user. In the current migration the `address` column does not exist, so clients must omit it. If an environment has that column, the Service persists it.
 
 **Success (200):** a complete `PatientResource` object (the controller currently returns 200, not 201).
 
-**Errors:** 401, 403, 422 invalid body; a duplicate national ID may reach the database unique constraint because StorePatientRequest has no uniqueness rule.
+**Errors:** 401, 403, 422 invalid body, missing/null/wrong-length or duplicate national ID, or `address` submitted while the database column is absent.
 
 #### Update patient — `PUT /api/patients/{patientId}`
 
-**Validation:** `UpdatePatientRequest`. `name` optional but required when present, string 3–255; `phone` nullable string max 20; `national_id` nullable, exactly 14 characters and unique except this patient; `clinic_id` prohibited. Body fields are optional.
+**Validation:** `UpdatePatientRequest`. `name` optional but required when present, string 3–255; `phone` nullable string max 20; `national_id` optional but required and non-null when present, exactly 14 characters and unique except this patient; `address` is accepted only when the `patients.address` column exists; `clinic_id` prohibited. Body fields are optional.
 
 **Success (200):** complete `PatientResource` object.
 
@@ -374,9 +374,9 @@ The clinic is sourced from the logged-in user's `clinic_id` by `SetTenantContext
 
 ## 8. Current Gaps and Integration Notes
 
-1. `StorePatientRequest` allows `national_id` to be omitted or null, but `PatientService` directly reads `$data['national_id']`; the migration also defines the column non-null. Send a value for now; otherwise creation may fail. `address` is accepted by validation but is not stored in the Model/schema or returned.
-2. `UpdateAppointmentRequest` permits nullable appointment fields/status. Passing `status:null` can reach a non-null database column; avoid null for status/date/time/fee. The Service blocks edits after completed status and blocks changing status to completed.
-3. Prescription create/update derive each new item's tenant ID in the Service. Direct model/test-fixture creation of `PrescriptionItem` must pass `clinic_id`, because that database column is required.
+1. The patient migration defines `national_id` as non-null and unique. Create therefore requires a unique 14-character value; update allows omission but rejects null when supplied. The migration does not define an `address` column. Requests omit that field; it is accepted and persisted only in deployments whose patients table has the column.
+2. Appointment updates support partial bodies. Any supplied date/time/fee/status must be non-null because the corresponding appointment columns are non-null. The Service blocks edits after completed status and blocks changing status to completed.
+3. Prescription create/update derive each new item's tenant ID from `TenantContext`. Existing prescription items are checked against that tenant before updates/deletes; cross-clinic prescriptions and consultations are not accessible. Direct model/test-fixture creation of `PrescriptionItem` must still pass `clinic_id`, because that database column is required.
 4. Errors from database FK violations on deletes and unexpected database exceptions are not converted to a stable module-specific API error envelope.
 5. There is no clinic CRUD API, appointment detail for medical notes, invoice read endpoint, payment endpoint, or file upload endpoint.
 
@@ -392,11 +392,11 @@ The clinic is sourced from the logged-in user's `clinic_id` by `SetTenantContext
 | Login | `password` | string | yes | Credential; never returned in Resource |
 | Store patient | `name` | string | yes | 3–255 characters |
 | Store patient | `phone` | string | yes | Max 20 characters |
-| Store patient | `national_id` | string/null | validation-optional | Max 14; storage caveat in section 8 |
-| Store patient | `address` | string/null | no | Max 255; currently not persisted |
+| Store patient | `national_id` | string | yes | Exactly 14 characters; unique |
+| Store patient | `address` | string/null | conditional | Max 255 only if the database column exists; otherwise prohibited |
 | Update patient | `name` | string | no | When sent, 3–255 characters |
 | Update patient | `phone` | string/null | no | Max 20 |
-| Update patient | `national_id` | string/null | no | Exactly 14 when non-null; unique except target patient |
+| Update patient | `national_id` | string | no | When sent, required, exactly 14 characters, and unique except target patient |
 | Store staff | `name`, `username`, `email`, `phone` | strings | yes | Name/username/email max 255; email valid; phone max 20; username/email/phone unique |
 | Store staff | `role` | enum string | yes | `owner`, `doctor`, `receptionist` |
 | Store staff | `specialty`, `syndicate_card_number` | string/null | no | Max 255; card number accepted but not returned |
@@ -409,7 +409,7 @@ The clinic is sourced from the logged-in user's `clinic_id` by `SetTenantContext
 | Store appointment | `consultation_fee` | number | yes | Min 0, max 2 decimal places |
 | Store appointment | `status` | enum string | no | `pending`, `checked_in`, `in_consultation`, `cancelled` |
 | Update appointment | `patient_id` | UUID | no | When sent, must exist in current clinic |
-| Update appointment | `appointment_date`, `appointment_time`, `consultation_fee`, `status` | same as store; nullable by rules | no | Status cannot be set to `completed` through this route |
+| Update appointment | `appointment_date`, `appointment_time`, `consultation_fee`, `status` | same types as store | no | Optional for partial updates; each supplied field is required/non-null; status cannot be set to `completed` through this route |
 | Store consultation | `appointment_id` | UUID | yes | Must exist in current clinic |
 | Store consultation | `diagnosis` | string | yes | Nonblank, max 10,000 |
 | Store consultation | `notes` | string/null | no | Max 20,000 |
@@ -431,7 +431,7 @@ The clinic is sourced from the logged-in user's `clinic_id` by `SetTenantContext
 | `clinic_id` | UUID string | Tenant identifier retained for client context | Present on clinic-owned resources |
 | `clinic` | object `{id,name}` | Loaded `clinic()` relation | Omitted when not loaded |
 | `name`, `email`, `phone`, `username`, `role`, `specialty`, `is_active` | string/boolean | User columns; `is_active` serialized boolean | specialty may be null |
-| `national_id` | string/null | Patient column; existing PatientResource output | Schema currently non-null |
+| `national_id` | string | Patient column; existing PatientResource output | Required by schema; create requires it and update rejects null |
 | `patient` | object `{id,name}` | Loaded patient relation | Omitted when not loaded |
 | `doctor` | object `{id,name,specialty}` | Consultation `doctor()` relation; invoice doctor sourced from consultation | Appointment doctor may be null; specialty may be null |
 | `created_by` | object `{id,name,role}` | Appointment `user()` relation; creator, not doctor | Omitted when not loaded |

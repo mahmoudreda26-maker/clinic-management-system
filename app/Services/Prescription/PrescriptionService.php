@@ -102,9 +102,16 @@ class PrescriptionService
 
             $existingItems = PrescriptionItem::query()
                 ->where('prescription_id', $prescription->id)
+                ->where('clinic_id', $clinicId)
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
+
+            if ($existingItems->count() !== $prescription->items()->count()) {
+                throw new ConflictHttpException(
+                    'Prescription items do not belong to the current clinic.'
+                );
+            }
 
             $retainedIds = [];
 
@@ -128,6 +135,7 @@ class PrescriptionService
             }
 
             $prescription->items()
+                ->where('clinic_id', $clinicId)
                 ->whereNotIn('id', $retainedIds)
                 ->delete();
 

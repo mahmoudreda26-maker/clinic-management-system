@@ -232,6 +232,27 @@ it('rejects prescription updates using an item from another prescription or a no
         ->assertJsonValidationErrors('items.0.id');
 });
 
+it('rejects updates if any persisted prescription item belongs to another clinic', function (): void {
+    $prescription = prescriptionFixturePrescription($this->clinic, $this->consultation);
+    $prescription->items()->create([
+        'clinic_id' => $this->clinic->id,
+        ...prescriptionFixtureItem(),
+    ]);
+
+    $otherClinic = Clinic::create(['name' => 'Foreign Item Clinic']);
+    $foreignItem = $prescription->items()->create([
+        'clinic_id' => $otherClinic->id,
+        ...prescriptionFixtureItem(['medication_name' => 'Foreign clinic medicine']),
+    ]);
+
+    $this->actingAs($this->doctor, 'sanctum')
+        ->patchJson('/api/prescriptions/'.$prescription->id, [
+            'items' => [prescriptionFixtureItem()],
+        ])->assertStatus(409);
+
+    expect($foreignItem->fresh())->not->toBeNull();
+});
+
 it('returns prescription and items after consultation completion but prevents updates', function (): void {
     $prescription = prescriptionFixturePrescription($this->clinic, $this->consultation);
     $item = $prescription->items()->create([
