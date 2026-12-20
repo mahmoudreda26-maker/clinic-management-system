@@ -14,17 +14,20 @@ class UserManagmentResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-         return [
+        return [
             'id' => $this->id,
             'clinic_id' => $this->clinic_id,
+            'clinic' => $this->whenLoaded('clinic', fn () => [
+                'id' => $this->clinic->id,
+                'name' => $this->clinic->name,
+            ]),
             'name' => $this->name,
             'username' => $this->username,
             'email' => $this->email,
             'phone' => $this->phone,
             'role' => $this->role,
             'specialty' => $this->specialty,
-            'syndicate_card_number' => $this->syndicate_card_number,
-            'is_active' => $this->is_active,
+            'is_active' => (bool) $this->is_active,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

@@ -30,14 +30,14 @@ class AuthService
         $token = $user->createToken('auth-token')->plainTextToken;
 
         return [
-            'user' => $user,
+            'user' => $user->load('clinic'),
             'token' => $token,
         ];
     }
 
     public function me(User $user): User
     {
-        return $user;
+        return $user->load('clinic');
     }
 
     public function logout(User $user): void

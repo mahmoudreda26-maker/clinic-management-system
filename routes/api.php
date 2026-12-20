@@ -1,13 +1,13 @@
 <?php
 
+use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\Billing\InvoiceController;
+use App\Http\Controllers\Api\Consultation\ConsultationController;
 use App\Http\Controllers\Api\PatientController;
+use App\Http\Controllers\Api\Prescription\PrescriptionController;
 use App\Http\Controllers\Api\UserManagementController;
-use App\Http\Controllers\AppointmentController;
 use Illuminate\Support\Facades\Route;
-
-
-
 
 Route::prefix('auth')->group(function () {
 
@@ -21,8 +21,6 @@ Route::prefix('auth')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
     });
 });
-
-
 
 Route::middleware(['auth:sanctum', 'tenant', 'role:owner'])->group(function () {
 
@@ -45,7 +43,6 @@ Route::middleware(['auth:sanctum', 'tenant', 'role:owner'])->group(function () {
     });
 });
 
-
 Route::middleware(['auth:sanctum', 'tenant', 'role:owner,receptionist'])->group(function () {
 
     Route::prefix('appointments')->controller(AppointmentController::class)->group(function () {
@@ -56,3 +53,31 @@ Route::middleware(['auth:sanctum', 'tenant', 'role:owner,receptionist'])->group(
         Route::delete('/{appointmentId}', 'deleteAppointment');
     });
 });
+
+Route::middleware(['auth:sanctum', 'tenant', 'role:doctor'])
+    ->prefix('consultations')
+    ->controller(ConsultationController::class)
+    ->group(function () {
+        Route::post('/', 'store');
+        Route::get('/{consultationId}', 'show');
+        Route::patch('/{consultationId}', 'update');
+        Route::post('/{consultationId}/complete', 'complete');
+    });
+
+Route::middleware(['auth:sanctum', 'tenant', 'role:doctor'])->group(function () {
+    Route::post(
+        '/consultations/{consultationId}/prescription',
+        [PrescriptionController::class, 'store']
+    );
+    Route::get(
+        '/consultations/{consultationId}/prescription',
+        [PrescriptionController::class, 'show']
+    );
+    Route::patch(
+        '/prescriptions/{prescriptionId}',
+        [PrescriptionController::class, 'update']
+    );
+});
+
+Route::middleware(['auth:sanctum', 'tenant', 'role:owner,receptionist'])
+    ->post('/invoices', [InvoiceController::class, 'store']);

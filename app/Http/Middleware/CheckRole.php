@@ -24,6 +24,14 @@ class CheckRole
             ], 401);
         }
 
+        // Disabled clinic accounts must not use protected role-based endpoints.
+        if (!(bool) $user->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This account is inactive.',
+            ], 403);
+        }
+
         // التأكد من أن Role المستخدم مسموح به.
         if (!in_array($user->role, $roles, true)) {
             return response()->json([
