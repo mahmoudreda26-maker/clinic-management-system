@@ -28,10 +28,10 @@ class UpdateAppointmentRequest extends FormRequest
             ],
             'user_id' => ['prohibited'],
             'clinic_id' => ['prohibited'],
-            'appointment_date' => ['nullable', 'date', 'after_or_equal:today'],
-            'appointment_time' => ['nullable', 'date_format:H:i'],
-            'consultation_fee' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'],
-            'status' => ['sometimes', 'nullable', Rule::in(['pending', 'checked_in', 'in_consultation', 'cancelled'])],
+            'appointment_date' => ['sometimes', 'required', 'date', 'after_or_equal:today'],
+            'appointment_time' => ['sometimes', 'required', 'date_format:H:i'],
+            'consultation_fee' => ['sometimes', 'required', 'numeric', 'min:0', 'decimal:0,2'],
+            'status' => ['sometimes', 'required', Rule::in(['pending', 'checked_in', 'in_consultation', 'cancelled'])],
         ];
     }
 }

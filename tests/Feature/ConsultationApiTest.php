@@ -322,6 +322,31 @@ it('rejects appointments that reference patients from another clinic on create a
     expect($this->appointment->fresh()->patient_id)->toBe($this->patient->id);
 });
 
+it('rejects null values for non-null appointment columns while allowing partial updates', function (): void {
+    $this->actingAs($this->receptionist, 'sanctum')
+        ->putJson('/api/appointments/'.$this->appointment->id, [
+            'appointment_date' => null,
+        ])->assertUnprocessable()->assertJsonValidationErrors('appointment_date');
+
+    $this->putJson('/api/appointments/'.$this->appointment->id, [
+        'appointment_time' => null,
+    ])->assertUnprocessable()->assertJsonValidationErrors('appointment_time');
+
+    $this->putJson('/api/appointments/'.$this->appointment->id, [
+        'consultation_fee' => null,
+    ])->assertUnprocessable()->assertJsonValidationErrors('consultation_fee');
+
+    $this->putJson('/api/appointments/'.$this->appointment->id, [
+        'status' => null,
+    ])->assertUnprocessable()->assertJsonValidationErrors('status');
+
+    $this->putJson('/api/appointments/'.$this->appointment->id, [
+        'appointment_time' => '10:30',
+    ])->assertOk();
+
+    expect($this->appointment->fresh()->appointment_time)->toStartWith('10:30');
+});
+
 it('derives appointment creator from the authenticated employee and rejects client assignment', function (): void {
     $otherEmployee = createConsultationFixtureUser($this->clinic, 'other-employee', true, 'receptionist');
     $payload = [

@@ -15,7 +15,8 @@ class Patient extends Model
         'clinic_id',
         'name',
         'national_id',
-        'phone'
+        'phone',
+        'address',
     ];
 
     public function clinic()
