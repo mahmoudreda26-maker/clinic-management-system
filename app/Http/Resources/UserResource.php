@@ -12,10 +12,15 @@ class UserResource extends JsonResource
         return [
             'id' => $this->id,
             'clinic_id' => $this->clinic_id,
+            'clinic' => $this->whenLoaded('clinic', fn () => [
+                'id' => $this->clinic->id,
+                'name' => $this->clinic->name,
+            ]),
             'name' => $this->name,
             'email' => $this->email,
             'phone' => $this->phone,
             'role' => $this->role,
+            'specialty' => $this->specialty,
             'is_active' => (bool) $this->is_active,
         ];
     }

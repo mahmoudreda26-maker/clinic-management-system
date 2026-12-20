@@ -11,13 +11,15 @@ class UserManagementService
     public function getAllUsers()
     {
         return User::where('clinic_id', auth()->user()->clinic_id)
-            ->get();
+            ->with('clinic')
+            ->paginate(10);
     }
 
   
     public function getUserById(string $id)
     {
         return User::where('clinic_id', auth()->user()->clinic_id)
+            ->with('clinic')
             ->findOrFail($id);
     }
 
@@ -30,7 +32,7 @@ class UserManagementService
 
         $userData['password'] = Hash::make($userData['password']);
 
-        return User::create($userData);
+        return User::create($userData)->load('clinic');
     }
 
 
@@ -49,7 +51,7 @@ class UserManagementService
 
         $user->update($userData);
 
-        return $user;
+        return $user->load('clinic');
     }
 
 

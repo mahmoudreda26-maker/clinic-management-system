@@ -20,6 +20,7 @@ return new class extends Migration
             $table->time('appointment_time');
             $table->decimal('consultation_fee', 8, 2);
             $table->enum('status', ['pending', 'checked_in', 'in_consultation', 'completed', 'cancelled'])->default('pending');
+            $table->timestamp('completed_at')->nullable();
             $table->timestamps();
         });
     }
