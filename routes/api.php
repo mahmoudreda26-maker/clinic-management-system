@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Billing\InvoiceController;
 use App\Http\Controllers\Api\Consultation\ConsultationController;
 use App\Http\Controllers\Api\PatientController;
+use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\Prescription\PrescriptionController;
 use App\Http\Controllers\Api\UserManagementController;
 use Illuminate\Support\Facades\Route;
@@ -42,6 +43,9 @@ Route::middleware(['auth:sanctum', 'tenant', 'role:owner'])->group(function () {
         Route::delete('/{userId}', 'deleteUser');
     });
 });
+
+Route::middleware(['auth:sanctum', 'tenant'])
+    ->match(['put', 'patch'], '/profile', [ProfileController::class, 'update']);
 
 Route::middleware(['auth:sanctum', 'tenant', 'role:owner,receptionist'])->group(function () {
 
