@@ -3,10 +3,16 @@
 namespace App\Services;
 
 use App\Models\Patient;
+use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Schema;
 
 class PatientService
 {
+
+    public function __construct(
+        private readonly TenantContext $tenantContext
+    ) {}
+
     public function getPatientById(string $patientId)
     {
         $patient = Patient::where('clinic_id', auth()->user()->clinic_id)
@@ -62,5 +68,13 @@ class PatientService
             ->findOrFail($patientId);
 
         return $patient->delete();
+    }
+
+    public function searchByNationalId(string $nationalId): Patient
+    {
+        return Patient::query()
+            ->where('clinic_id', $this->tenantContext->clinicId())
+            ->where('national_id', $nationalId)
+            ->firstOrFail();
     }
 }

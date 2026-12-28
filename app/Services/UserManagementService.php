@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Hash;
 
 class UserManagementService
 {
-  
+
     public function getAllUsers()
     {
         return User::where('clinic_id', auth()->user()->clinic_id)
@@ -15,7 +15,7 @@ class UserManagementService
             ->paginate(10);
     }
 
-  
+
     public function getUserById(string $id)
     {
         return User::where('clinic_id', auth()->user()->clinic_id)
@@ -61,5 +61,14 @@ class UserManagementService
             ->findOrFail($userId);
 
         return $user->delete();
+    }
+
+    public function getDoctor()
+    {
+        return User::query()
+            ->where('clinic_id', auth()->user()->clinic_id)
+            ->where('role', 'doctor')
+            ->with('clinic')
+            ->paginate(10);
     }
 }

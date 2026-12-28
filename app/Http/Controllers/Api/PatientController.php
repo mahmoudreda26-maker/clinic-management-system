@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Traits\ApiResponse;
+use App\Http\Requests\Patient\SearchPatientRequest;
 use App\Http\Requests\Patient\StorePatientRequest;
 use App\Http\Requests\Patient\UpdatePatientRequest;
 use App\Http\Resources\PatientResource;
+use App\Http\Traits\ApiResponse;
 use App\Services\PatientService;
 
 class PatientController extends Controller
@@ -76,6 +77,17 @@ class PatientController extends Controller
         return $this->success(
             null,
             'Patient deleted successfully'
+        );
+    }
+    public function search(SearchPatientRequest $request)
+    {
+        $patient = $this->patientService->searchByNationalId(
+            $request->validatedData()['national_id']
+        );
+
+        return $this->success(
+            new PatientResource($patient),
+            'Patient retrieved successfully'
         );
     }
 }

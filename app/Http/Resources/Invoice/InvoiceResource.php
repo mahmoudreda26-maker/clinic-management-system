@@ -15,26 +15,30 @@ class InvoiceResource extends JsonResource
             'invoice_number' => $this->invoice_number,
             'status' => $this->status,
             'total_amount' => $this->total_amount,
-            'clinic' => $this->whenLoaded('clinic', fn () => [
+            'clinic' => $this->whenLoaded('clinic', fn() => [
                 'id' => $this->clinic->id,
                 'name' => $this->clinic->name,
             ]),
-            'patient' => $this->whenLoaded('patient', fn () => [
+            'patient' => $this->whenLoaded('patient', fn() => [
                 'id' => $this->patient->id,
                 'name' => $this->patient->name,
             ]),
-            'doctor' => $this->whenLoaded('doctor', fn () => [
-                'id' => $this->doctor->id,
-                'name' => $this->doctor->name,
-                'specialty' => $this->doctor->specialty,
-            ]),
-            'appointment' => $this->whenLoaded('appointment', fn () => [
+            'doctor' => $this->when(
+                $this->appointment?->relationLoaded('consultation')
+                    && $this->appointment->consultation?->relationLoaded('doctor'),
+                fn() => $this->appointment->consultation?->doctor ? [
+                    'id' => $this->appointment->consultation->doctor->id,
+                    'name' => $this->appointment->consultation->doctor->name,
+                    'specialty' => $this->appointment->consultation->doctor->specialty,
+                ] : null
+            ),
+            'appointment' => $this->whenLoaded('appointment', fn() => [
                 'id' => $this->appointment->id,
                 'appointment_date' => $this->appointment->appointment_date,
                 'appointment_time' => $this->appointment->appointment_time,
                 'status' => $this->appointment->status,
             ]),
-            'items' => $this->whenLoaded('items', fn () => $this->items->map(fn ($item): array => [
+            'items' => $this->whenLoaded('items', fn() => $this->items->map(fn($item): array => [
                 'id' => $item->id,
                 'item_type' => $item->item_type,
                 'description' => $item->description,

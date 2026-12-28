@@ -73,4 +73,14 @@ class UserManagementController extends Controller
             'User deleted successfully'
         );
     }
+
+    public function index()
+    {
+        $doctors = $this->userManagementService->getDoctor();
+
+        return $this->success(
+            UserManagmentResource::collection($doctors),
+            'Doctors retrieved successfully'
+        );
+    }
 }

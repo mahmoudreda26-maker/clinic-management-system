@@ -14,6 +14,16 @@ class ProfileController extends Controller
 
     public function __construct(private readonly ProfileService $profileService) {}
 
+      public function show()
+    {
+        $user = $this->profileService->getProfile();
+
+        return $this->success(
+            new ProfileResource($user),
+            'Profile retrieved successfully'
+        );
+    }
+
     public function update(UpdateProfileRequest $request)
     {
         $user = $this->profileService->update(
