@@ -30,7 +30,7 @@ class UpdateProfileRequest extends FormRequest
                 'sometimes', 'required', 'string', 'email', 'max:255',
                 Rule::unique('users', 'email')->ignore($this->user()?->getKey()),
             ],
-            'password' => ['sometimes', 'required', 'string', Password::min(8)->mixedCase()->numbers()->symbols()],
+            'password' => ['sometimes', 'required', 'string', Password::min(9)->mixedCase()->numbers()->symbols()],
             'national_id' => [
                 'sometimes', 'nullable', 'string', 'regex:/^[0-9]{14}$/',
                 Rule::unique('users', 'national_id')->ignore($this->user()?->getKey()),

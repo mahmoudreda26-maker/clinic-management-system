@@ -19,12 +19,30 @@ class InvoiceService
 {
     public function __construct(private readonly TenantContext $tenantContext) {}
 
-    public function create(string $appointmentId): Invoice
+    public function getAll()
+    {
+        $clinicId = $this->tenantContext->clinicId();
+
+        return Invoice::query()
+            ->where('clinic_id', $clinicId)
+            ->with([
+                'clinic:id,name',
+                'patient:id,name',
+                'appointment:id,clinic_id,patient_id,appointment_date,appointment_time,status',
+                'appointment.consultation:id,clinic_id,appointment_id,doctor_id',
+                'appointment.consultation.doctor:id,name,specialty,clinic_id',
+                'items',
+            ])
+            ->latest()
+            ->paginate(10);
+    }
+
+    public function create(string $appointmentId, ?string $invoiceNumber = null): Invoice
     {
         $clinicId = $this->tenantContext->clinicId();
 
         try {
-            return DB::transaction(function () use ($clinicId, $appointmentId): Invoice {
+            return DB::transaction(function () use ($clinicId, $appointmentId, $invoiceNumber): Invoice {
                 $clinic = Clinic::query()->whereKey($clinicId)->lockForUpdate()->firstOrFail();
                 $appointment = Appointment::query()
                     ->where('clinic_id', $clinic->id)
@@ -48,10 +66,10 @@ class InvoiceService
 
                 $doctor = $consultation
                     ? User::query()
-                        ->where('clinic_id', $clinic->id)
-                        ->where('role', 'doctor')
-                        ->whereKey($consultation->doctor_id)
-                        ->first()
+                    ->where('clinic_id', $clinic->id)
+                    ->where('role', 'doctor')
+                    ->whereKey($consultation->doctor_id)
+                    ->first()
                     : null;
 
                 if (! $patient || ! $consultation || ! $doctor) {
@@ -69,9 +87,15 @@ class InvoiceService
                     throw new ConflictHttpException('An invoice already exists for this appointment.');
                 }
 
+                if ($invoiceNumber !== null && Invoice::query()->where('invoice_number', $invoiceNumber)->exists()) {
+                    throw ValidationException::withMessages([
+                        'invoice_number' => ['The requested invoice number is already in use.'],
+                    ]);
+                }
+
                 $invoice = Invoice::query()->create([
                     'clinic_id' => $clinic->id,
-                    'invoice_number' => $this->nextInvoiceNumber($clinic->id),
+                    'invoice_number' => $invoiceNumber ?? $this->nextInvoiceNumber($clinic->id),
                     'appointment_id' => $appointment->id,
                     'patient_id' => $patient->id,
                     'total_amount' => '0.00',
@@ -88,7 +112,7 @@ class InvoiceService
                 $invoice->update(['total_amount' => $total]);
 
                 return $invoice->load([
-                    'clinic' => fn ($query) => $query->whereKey($clinic->id),
+                    'clinic' => fn($query) => $query->whereKey($clinic->id),
                     'patient',
                     'appointment',
                     'items',
@@ -106,20 +130,20 @@ class InvoiceService
 
     private function nextInvoiceNumber(string $clinicId): string
     {
-        $prefix = 'INV-'.now()->format('dmy').'-';
+        $prefix = 'INV-' . now()->format('dmy') . '-';
         $existing = Invoice::query()
             ->where('clinic_id', $clinicId)
-            ->where('invoice_number', 'like', $prefix.'%')
+            ->where('invoice_number', 'like', $prefix . '%')
             ->pluck('invoice_number');
 
         $last = 0;
         foreach ($existing as $number) {
-            if (preg_match('/^'.preg_quote($prefix, '/').'(\d+)$/', $number, $matches)) {
+            if (preg_match('/^' . preg_quote($prefix, '/') . '(\d+)$/', $number, $matches)) {
                 $last = max($last, (int) $matches[1]);
             }
         }
 
-        return $prefix.str_pad((string) ($last + 1), 3, '0', STR_PAD_LEFT);
+        return $prefix . str_pad((string) ($last + 1), 3, '0', STR_PAD_LEFT);
     }
 
     private function isInvoiceUniqueViolation(QueryException $exception): bool
